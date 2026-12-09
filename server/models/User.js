@@ -1,37 +1,25 @@
 const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
 
 const userSchema = new mongoose.Schema({
-  name: {
-    type: String,
-    required: true,
-  },
-  email: {
-    type: String,
-    required: true,
-    unique: true,
-  },
-  password: {
-    type: String,
-    // Password is only required if the user signs up normally (local)
-    required: function() { return this.authProvider === 'local'; }
-  },
+  name: { type: String, required: true },
+  email: { type: String, required: true, unique: true },
+  password: { type: String, required: true },
   role: {
     type: String,
-    enum: ['Admin', 'Manager', 'Tester', 'Developer'],
-    default: 'Developer',
+    // নাম Manager রাখা হলো UI ঠিক রাখার জন্য, কিন্তু রুলস PDF এর Project Manager এর হবে
+    enum: ['Admin', 'Manager', 'Tester', 'Developer'], 
+    default: 'Tester',
   },
-  authProvider: {
-    type: String,
-    enum: ['local', 'google', 'github'],
-    default: 'local',
-  },
-  providerId: {
-    type: String, // Stores the unique ID from Google or GitHub
-  },
-  avatar: {
-    type: String,
-    default: '', // Stores the user's profile picture URL
-  }
+  authProvider: { type: String, default: 'local' },
+  providerId: { type: String },
+  profilePic: { type: String, default: '' }
 }, { timestamps: true });
+
+userSchema.pre('save', async function (next) {
+  if (!this.isModified('password')) next();
+  const salt = await bcrypt.genSalt(10);
+  this.password = await bcrypt.hash(this.password, salt);
+});
 
 module.exports = mongoose.model('User', userSchema);

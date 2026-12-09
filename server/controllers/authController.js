@@ -39,12 +39,19 @@ const loginUser = async (req, res) => {
     const { email, password } = req.body;
     const user = await User.findOne({ email });
     
-    if (!user || user.authProvider !== 'local') {
-      return res.status(401).json({ message: 'Invalid email or please use your social login' });
+    // ১. যদি ইমেইল দিয়ে কোনো ইউজার না পাওয়া যায়
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid email or password' });
     }
 
+    // ২. যদি ইউজারের authProvider থাকে এবং সেটা local না হয় (Google/Github হয়)
+    if (user.authProvider && user.authProvider !== 'local') {
+      return res.status(401).json({ message: `Please use your ${user.authProvider} social login` });
+    }
+
+    // ৩. পাসওয়ার্ড ম্যাচিং চেক
     const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) return res.status(401).json({ message: 'Invalid password' });
+    if (!isMatch) return res.status(401).json({ message: 'Invalid email or password' });
 
     res.status(200).json({
       _id: user.id, name: user.name, email: user.email, role: user.role, token: generateToken(user._id, user.role),

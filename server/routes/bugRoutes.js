@@ -4,25 +4,25 @@ const { createBug, getAllBugs, getBugsByProject, updateBugStatus, updateBug, del
 const { protect, authorize } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware');
 
-// Get all bugs
+// Get all bugs (Access: All roles)
 router.get('/', protect, getAllBugs);
 
-// Get all bugs for a project
+// Get all bugs for a project (Access: All roles)
 router.get('/project/:projectId', protect, getBugsByProject);
 
-// Get audit trail / activity logs for a specific bug
+// Get audit trail for a specific bug (Access: All roles)
 router.get('/:id/logs', protect, getBugLogs);
 
-// Report bug
-router.post('/', protect, authorize('Tester', 'Manager', 'Admin'), upload.single('proofImage'), createBug);
+// Report bug (Module 6, Row 1) - ONLY Tester & Admin can create bugs
+router.post('/', protect, authorize('Tester', 'Admin'), upload.single('proofImage'), createBug);
 
-// Update bug status (Kanban Drag & Drop + Lifecycle transition)
+// Update bug status (Module 6, Row 7) - All roles can update status
 router.put('/:id/status', protect, authorize('Developer', 'Tester', 'Manager', 'Admin'), updateBugStatus);
 
-// Edit bug details
-router.put('/:id', protect, authorize('Tester', 'Developer', 'Manager', 'Admin'), upload.single('proofImage'), updateBug);
+// Edit bug details (Module 6, Row 2) - Admin, Tester, and Developer can edit
+router.put('/:id', protect, authorize('Tester', 'Developer', 'Admin'), upload.single('proofImage'), updateBug);
 
-// Delete bug
-router.delete('/:id', protect, authorize('Tester', 'Manager', 'Admin'), deleteBug);
+// Delete bug (Module 6, Row 3) - ONLY Admin can delete a bug
+router.delete('/:id', protect, authorize('Admin'), deleteBug);
 
 module.exports = router;

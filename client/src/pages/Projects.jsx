@@ -16,9 +16,10 @@ export default function Projects() {
   const [formData, setFormData] = useState({ name: '', description: '' });
   const [editingProjectId, setEditingProjectId] = useState(null);
 
-  // Get current user to check permissions
+  // Get current user to check permissions (Updated based on PDF Module 3)
   const user = JSON.parse(localStorage.getItem('user') || '{}');
-  const canManageProjects = user.role === 'Admin' || user.role === 'Manager';
+  const canCreateOrEditProject = user.role === 'Admin' || user.role === 'Manager'; // Admin & Manager can create/edit
+  const canDeleteProject = user.role === 'Admin'; // ONLY Admin can delete
 
   useEffect(() => {
     fetchProjects();
@@ -101,7 +102,8 @@ export default function Projects() {
           <p className="text-sm text-slate-500 mt-1">Manage and track all your team's workspaces.</p>
         </div>
         
-        {canManageProjects && (
+        {/* Only Admin and Manager can see the Create Button */}
+        {canCreateOrEditProject && (
           <button onClick={handleOpenCreate} className="bg-indigo-600 text-white px-4 py-2.5 rounded-lg shadow-sm hover:bg-indigo-700 hover:shadow transition-all font-semibold flex items-center">
             <FolderPlus className="w-4 h-4 mr-2" /> Create Project
           </button>
@@ -135,10 +137,16 @@ export default function Projects() {
               
               <div className="flex justify-between items-start mb-4">
                 <h2 className="text-lg font-bold text-slate-800 truncate pr-4" title={project.name}>{project.name}</h2>
-                {canManageProjects && (
+                
+                {/* Conditionally render action buttons based on exact PDF permissions */}
+                {(canCreateOrEditProject || canDeleteProject) && (
                   <div className="flex items-center space-x-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => handleOpenEdit(project)} className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors" title="Edit Project"><Edit2 className="w-4 h-4" /></button>
-                    <button onClick={() => handleDelete(project._id)} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors" title="Delete Project"><Trash2 className="w-4 h-4" /></button>
+                    {canCreateOrEditProject && (
+                      <button onClick={() => handleOpenEdit(project)} className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors" title="Edit Project"><Edit2 className="w-4 h-4" /></button>
+                    )}
+                    {canDeleteProject && (
+                      <button onClick={() => handleDelete(project._id)} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors" title="Delete Project"><Trash2 className="w-4 h-4" /></button>
+                    )}
                   </div>
                 )}
               </div>

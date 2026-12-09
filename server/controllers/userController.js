@@ -1,9 +1,7 @@
 const User = require('../models/User'); 
-const bcrypt = require('bcryptjs'); // বর্তমান পাসওয়ার্ড চেক করার জন্য
+const bcrypt = require('bcryptjs');
 
 // @desc    Get all users for dropdowns & admin panel
-// @route   GET /api/users
-// @access  Private (Logged in users)
 const getAllUsers = async (req, res) => {
   try {
     const users = await User.find({}).select('-password');
@@ -14,8 +12,6 @@ const getAllUsers = async (req, res) => {
 };
 
 // @desc    Update User Role
-// @route   PUT /api/users/:id/role
-// @access  Private (Admin Only)
 const updateUserRole = async (req, res) => {
   try {
     if (req.user && req.user.role !== 'Admin') {
@@ -41,9 +37,7 @@ const updateUserRole = async (req, res) => {
   }
 };
 
-// @desc    Update User Profile (Name & Email)
-// @route   PUT /api/users/profile
-// @access  Private
+// @desc    Update User Profile (Name, Email, Profile Pic & Remove)
 const updateProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
@@ -52,6 +46,15 @@ const updateProfile = async (req, res) => {
     user.name = req.body.name || user.name;
     user.email = req.body.email || user.email;
 
+    // Multer থেকে পাওয়া নতুন ছবি সেভ করার লজিক
+    if (req.file && req.file.path) {
+      user.profilePic = req.file.path;
+    } 
+    // যদি ফ্রন্টএন্ড থেকে ছবি রিমুভ করার রিকোয়েস্ট আসে
+    else if (req.body.removeProfilePic === 'true') {
+      user.profilePic = '';
+    }
+
     const updatedUser = await user.save();
 
     res.status(200).json({
@@ -59,6 +62,7 @@ const updateProfile = async (req, res) => {
       name: updatedUser.name,
       email: updatedUser.email,
       role: updatedUser.role,
+      profilePic: updatedUser.profilePic, 
     });
   } catch (error) {
     res.status(500).json({ message: 'Server Error updating profile', error: error.message });
@@ -66,21 +70,16 @@ const updateProfile = async (req, res) => {
 };
 
 // @desc    Update User Password
-// @route   PUT /api/users/profile/password
-// @access  Private
 const updatePassword = async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
     if (!user) return res.status(404).json({ message: 'User not found' });
 
-    // বর্তমান পাসওয়ার্ড সঠিক কি না তা চেক করা
     const isMatch = await bcrypt.compare(req.body.currentPassword, user.password);
     if (!isMatch) {
       return res.status(400).json({ message: 'Incorrect current password' });
     }
 
-    // নতুন পাসওয়ার্ড সেট করা 
-    // (আমরা ধরে নিচ্ছি আপনার User মডেলে pre('save') হুক আছে যা পাসওয়ার্ড অটোমেটিক হ্যাশ করে নেয়)
     user.password = req.body.newPassword;
     await user.save();
 

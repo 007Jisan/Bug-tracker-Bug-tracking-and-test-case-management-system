@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const axiosInstance = axios.create({
-  baseURL: 'http://localhost:5001/api', // Your Express server port
+  baseURL: import.meta.env.VITE_API_URL || '/api',
 });
 
 // Automatically attach the JWT token to every request if it exists

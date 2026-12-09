@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FileText, Play, CheckCircle, XCircle, Clock, X, Plus, Edit, Filter, AlertTriangle, Trash2, Link as LinkIcon, Image as ImageIcon } from 'lucide-react';
+import { FileText, Play, CheckCircle, XCircle, Clock, X, Plus, Edit, Filter, AlertTriangle, Trash2, Link as LinkIcon, Image as ImageIcon, Upload, Download, BarChart2 } from 'lucide-react';
 import axiosInstance from '../api/axiosInstance';
 import toast from 'react-hot-toast';
 import Swal from 'sweetalert2';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 export default function TestCases() {
   const [testCases, setTestCases] = useState([]);
@@ -18,6 +20,7 @@ export default function TestCases() {
   const [editingId, setEditingId] = useState(null);
   const [showBugPrompt, setShowBugPrompt] = useState(null);
   
+  const fileInputRef = useRef(null);
   const navigate = useNavigate();
 
   const initialFormState = {
@@ -26,7 +29,8 @@ export default function TestCases() {
   const [formData, setFormData] = useState(initialFormState);
 
   const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
-  const canManageTestCase = currentUser.role === 'Admin' || currentUser.role === 'Tester' || currentUser.role === 'Manager';
+  // Updated based on PDF Module 4: Only Admin and Tester can Manage Test Cases (Create, Edit, Delete, Import)
+  const canManageTestCase = currentUser.role === 'Admin' || currentUser.role === 'Tester';
 
   useEffect(() => { fetchInitialData(); }, []);
 
@@ -96,7 +100,6 @@ export default function TestCases() {
     }
   };
 
-  // SweetAlert2 Delete Function
   const handleDelete = (id) => {
     Swal.fire({
       title: 'Delete Test Case?',
@@ -132,6 +135,96 @@ export default function TestCases() {
     ? testCases 
     : testCases.filter(tc => (tc.project?._id || tc.project) === selectedProjectId);
 
+  // --- Export PDF ---
+  const exportPDF = () => {
+    try {
+      const doc = new jsPDF();
+      doc.text('Test Cases Report', 14, 15);
+      doc.setFontSize(10);
+      doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 14, 22);
+      
+      const tableColumn = ["Title", "Project", "Module", "Status", "Author"];
+      const tableRows = [];
+
+      filteredTCs.forEach(tc => {
+        tableRows.push([
+          tc.title,
+          tc.project?.name || 'Unknown',
+          tc.module || 'General',
+          tc.status,
+          tc.author?.name || 'System'
+        ]);
+      });
+
+      autoTable(doc, {
+        head: [tableColumn],
+        body: tableRows,
+        startY: 28,
+        theme: 'grid',
+        styles: { fontSize: 9 },
+        headStyles: { fillColor: [79, 70, 229] }
+      });
+      
+      doc.save('Test_Cases_Report.pdf');
+      toast.success('PDF exported successfully!');
+    } catch (err) {
+      toast.error("Failed to generate PDF.");
+    }
+  };
+
+  // --- Export CSV ---
+  const exportCSV = () => {
+    const headers = ['Title', 'Project', 'Module', 'Status', 'Author'];
+    const rows = filteredTCs.map(tc => [
+      `"${tc.title.replace(/"/g, '""')}"`,
+      `"${tc.project?.name || 'Unknown'}"`,
+      `"${tc.module || 'General'}"`,
+      `"${tc.status}"`,
+      `"${tc.author?.name || 'System'}"`
+    ]);
+    
+    const csvContent = "data:text/csv;charset=utf-8," + headers.join(",") + "\n" + rows.map(e => e.join(",")).join("\n");
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", "Test_Cases.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success('CSV exported successfully!');
+  };
+
+  // --- Import CSV ---
+  const handleImportCSV = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    
+    const importData = new FormData();
+    importData.append('csvFile', file);
+    importData.append('projectId', selectedProjectId !== 'all' ? selectedProjectId : (projects[0]?._id || ''));
+
+    try {
+      setIsLoading(true);
+      await axiosInstance.post('/testcases/import', importData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.success('Test cases imported successfully!');
+      fetchInitialData();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to import CSV.');
+    } finally {
+      setIsLoading(false);
+      e.target.value = null; 
+    }
+  };
+
+  // --- Execution Progress % Calculation ---
+  const totalTCs = filteredTCs.length;
+  const executedTCs = filteredTCs.filter(tc => ['Passed', 'Failed', 'Blocked'].includes(tc.status)).length;
+  const passedTCs = filteredTCs.filter(tc => tc.status === 'Passed').length;
+  const failedTCs = filteredTCs.filter(tc => tc.status === 'Failed').length;
+  const progressPercent = totalTCs === 0 ? 0 : Math.round((executedTCs / totalTCs) * 100);
+
   const getStatusBadge = (status) => status === 'Passed' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : status === 'Failed' ? 'bg-red-50 text-red-600 border-red-100' : status === 'Blocked' ? 'bg-orange-50 text-orange-600 border-orange-100' : status === 'Pending' ? 'bg-blue-50 text-blue-600 border-blue-100' : 'bg-slate-50 text-slate-600 border-slate-200';
   const getStatusIcon = (status) => status === 'Passed' ? <CheckCircle className="w-3 h-3 mr-1" /> : status === 'Failed' ? <XCircle className="w-3 h-3 mr-1" /> : status === 'Pending' ? <Play className="w-3 h-3 mr-1" /> : <Clock className="w-3 h-3 mr-1" />;
 
@@ -140,16 +233,33 @@ export default function TestCases() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center bg-white p-6 rounded-xl border border-slate-200 shadow-sm gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Test Cases</h1>
-          <p className="text-sm text-slate-500 mt-1">Design and execute testing scenarios.</p>
+          <p className="text-sm text-slate-500 mt-1">Design, import/export, and execute testing scenarios.</p>
         </div>
         
-        <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+        <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto flex-wrap">
           <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 w-full sm:w-auto">
             <Filter className="w-4 h-4 text-slate-400 mr-2" />
             <select value={selectedProjectId} onChange={(e) => setSelectedProjectId(e.target.value)} className="bg-transparent text-sm font-medium text-slate-700 focus:outline-none w-full cursor-pointer">
               <option value="all">All Projects</option>
               {projects.map(p => <option key={p._id} value={p._id}>{p.name}</option>)}
             </select>
+          </div>
+
+          <div className="flex gap-2 border-l border-slate-200 pl-3 ml-1">
+            <button onClick={exportPDF} title="Export as PDF" className="flex items-center justify-center bg-red-50 text-red-600 border border-red-100 hover:bg-red-100 px-3 py-2 rounded-lg transition-colors text-sm font-semibold">
+              <FileText className="w-4 h-4 mr-1.5" /> PDF
+            </button>
+            <button onClick={exportCSV} title="Export as CSV" className="flex items-center justify-center bg-emerald-50 text-emerald-600 border border-emerald-100 hover:bg-emerald-100 px-3 py-2 rounded-lg transition-colors text-sm font-semibold">
+              <Download className="w-4 h-4 mr-1.5" /> CSV
+            </button>
+            {canManageTestCase && (
+              <>
+                <button onClick={() => fileInputRef.current.click()} title="Import CSV" className="flex items-center justify-center bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100 px-3 py-2 rounded-lg transition-colors text-sm font-semibold">
+                  <Upload className="w-4 h-4 mr-1.5" /> Import
+                </button>
+                <input type="file" accept=".csv" ref={fileInputRef} onChange={handleImportCSV} className="hidden" />
+              </>
+            )}
           </div>
 
           {canManageTestCase && (
@@ -159,6 +269,36 @@ export default function TestCases() {
           )}
         </div>
       </div>
+
+      {selectedProjectId !== 'all' && totalTCs > 0 && (
+        <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center gap-6">
+          <div className="flex items-center gap-4 min-w-[200px]">
+            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-lg">
+              <BarChart2 className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-500 uppercase tracking-wide">Execution Progress</p>
+              <h3 className="text-2xl font-bold text-slate-800">{progressPercent}%</h3>
+            </div>
+          </div>
+          
+          <div className="flex-1 w-full">
+            <div className="flex justify-between text-xs font-semibold text-slate-500 mb-2">
+              <span>{executedTCs} Executed</span>
+              <span>{totalTCs} Total Tests</span>
+            </div>
+            <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex">
+              <div style={{ width: `${totalTCs ? (passedTCs/totalTCs)*100 : 0}%` }} className="h-full bg-emerald-500 transition-all duration-500"></div>
+              <div style={{ width: `${totalTCs ? (failedTCs/totalTCs)*100 : 0}%` }} className="h-full bg-red-500 transition-all duration-500"></div>
+              <div style={{ width: `${totalTCs ? ((executedTCs - passedTCs - failedTCs)/totalTCs)*100 : 0}%` }} className="h-full bg-orange-400 transition-all duration-500"></div>
+            </div>
+            <div className="flex gap-4 mt-2 text-xs font-medium">
+              <span className="flex items-center text-emerald-600"><div className="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></div> Passed ({passedTCs})</span>
+              <span className="flex items-center text-red-600"><div className="w-2 h-2 rounded-full bg-red-500 mr-1.5"></div> Failed ({failedTCs})</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white rounded-xl shadow-sm overflow-hidden border border-slate-200">
         <table className="w-full text-left border-collapse">
@@ -171,7 +311,6 @@ export default function TestCases() {
           </thead>
           <tbody className="text-sm">
             {isLoading ? (
-              // Skeleton Loader
               Array.from({ length: 5 }).map((_, index) => (
                 <tr key={index} className="border-b border-slate-100 animate-pulse">
                   <td className="py-4 px-6">
@@ -215,7 +354,6 @@ export default function TestCases() {
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[70] p-4">
           <form onSubmit={handleSubmitTestCase} className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl flex flex-col max-h-[90vh] mt-10">
             
-            {/* Modal Header */}
             <div className="px-8 py-5 border-b flex justify-between items-center bg-slate-50/50 rounded-t-2xl">
               <h2 className="text-xl font-bold text-slate-800">{editingId ? 'Execute / Edit Test' : 'Create Test'}</h2>
               <button 
@@ -227,7 +365,6 @@ export default function TestCases() {
               </button>
             </div>
             
-            {/* Modal Body */}
             <div className="p-8 overflow-y-auto space-y-6">
               {submitError && <div className="p-3 bg-red-50 text-red-700 text-sm rounded-lg">{submitError}</div>}
               
@@ -298,7 +435,6 @@ export default function TestCases() {
               </div>
             </div>
             
-            {/* Modal Footer */}
             <div className="px-8 py-5 border-t flex justify-end gap-3 bg-white rounded-b-2xl">
               <button type="button" onClick={() => setIsModalOpen(false)} className="px-5 py-2.5 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 font-medium transition-colors">
                 Cancel
@@ -311,7 +447,6 @@ export default function TestCases() {
         </div>
       )}
 
-      {/* Auto Bug Generation Modal */}
       {showBugPrompt && (
         <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center z-[80] p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 text-center animate-in zoom-in-95">

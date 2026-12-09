@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { User, Mail, Lock, Shield, Save } from 'lucide-react';
-import toast from 'react-hot-toast'; // <-- Toast ইমপোর্ট করা হলো
+import { useState, useRef } from 'react';
+import { User, Mail, Lock, Shield, Save, Upload, Trash2 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import axiosInstance from '../api/axiosInstance';
 
 export default function Profile() {
@@ -16,6 +16,12 @@ export default function Profile() {
     name: user.name || '',
     email: user.email || ''
   });
+
+  // Image Upload & Remove States
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [removePic, setRemovePic] = useState(false);
+  const fileInputRef = useRef(null);
   
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -25,20 +31,57 @@ export default function Profile() {
 
   const [isLoading, setIsLoading] = useState(false);
 
+  // Handle Image Selection
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setSelectedFile(file);
+      setPreviewUrl(URL.createObjectURL(file));
+      setRemovePic(false);
+    }
+  };
+
+  // Handle Image Remove
+  const handleRemovePhoto = () => {
+    setSelectedFile(null);
+    setPreviewUrl('');
+    setRemovePic(true);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
   // Update Profile Information
   const handleUpdateProfile = async (e) => {
     e.preventDefault();
     setIsLoading(true);
     
     try {
-      const res = await axiosInstance.put('/users/profile', profileData);
-      const updatedUser = { ...user, name: res.data.name, email: res.data.email };
+      const formData = new FormData();
+      formData.append('name', profileData.name);
+      formData.append('email', profileData.email);
+      
+      if (selectedFile) {
+        formData.append('profilePic', selectedFile);
+      } else if (removePic) {
+        formData.append('removeProfilePic', 'true');
+      }
+
+      const res = await axiosInstance.put('/users/profile', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      const updatedUser = { 
+        ...user, 
+        name: res.data.name, 
+        email: res.data.email,
+        profilePic: res.data.profilePic 
+      };
+      
       localStorage.setItem('user', JSON.stringify(updatedUser));
       setUser(updatedUser);
-      
-      toast.success('Profile updated successfully!'); // <-- Success Toast
+      setRemovePic(false);
+      toast.success('Profile updated successfully!');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to update profile.'); // <-- Error Toast
+      toast.error(err.response?.data?.message || 'Failed to update profile.');
     } finally {
       setIsLoading(false);
     }
@@ -49,11 +92,10 @@ export default function Profile() {
     e.preventDefault();
 
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      return toast.error('New passwords do not match.'); // <-- Warning Toast
+      return toast.error('New passwords do not match.');
     }
-
     if (passwordData.newPassword.length < 6) {
-      return toast.error('Password must be at least 6 characters long.'); // <-- Warning Toast
+      return toast.error('Password must be at least 6 characters long.');
     }
 
     setIsLoading(true);
@@ -62,23 +104,28 @@ export default function Profile() {
         currentPassword: passwordData.currentPassword,
         newPassword: passwordData.newPassword
       });
-      
-      toast.success('Password changed successfully!'); // <-- Success Toast
+      toast.success('Password changed successfully!');
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to change password.'); // <-- Error Toast
+      toast.error(err.response?.data?.message || 'Failed to change password.');
     } finally {
       setIsLoading(false);
     }
   };
 
+  const displayImage = previewUrl ? previewUrl : (!removePic && user.profilePic ? `http://localhost:5001/${user.profilePic}` : null);
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      {/* Header */}
       <div className="bg-white p-6 md:p-8 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-center gap-6">
-        <div className="w-24 h-24 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-4xl font-bold border-4 border-white shadow-md">
-          {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+        <div className="w-24 h-24 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-4xl font-bold border-4 border-white shadow-md overflow-hidden shrink-0">
+          {displayImage ? (
+            <img src={displayImage} alt="Profile" className="w-full h-full object-cover" />
+          ) : (
+            user.name ? user.name.charAt(0).toUpperCase() : 'U'
+          )}
         </div>
+
         <div className="text-center md:text-left flex-1">
           <h1 className="text-2xl font-bold text-slate-800">{user.name || 'User'}</h1>
           <p className="text-slate-500 flex items-center justify-center md:justify-start mt-1">
@@ -94,7 +141,6 @@ export default function Profile() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Personal Information Form */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
             <h2 className="text-lg font-bold text-slate-800 flex items-center">
@@ -103,6 +149,7 @@ export default function Profile() {
           </div>
           <form onSubmit={handleUpdateProfile} className="p-6 flex-1 flex flex-col">
             <div className="space-y-4 flex-1">
+              
               <div>
                 <label className="block text-sm font-semibold mb-1 text-slate-700">Full Name</label>
                 <input 
@@ -113,6 +160,7 @@ export default function Profile() {
                   className="w-full border border-slate-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" 
                 />
               </div>
+              
               <div>
                 <label className="block text-sm font-semibold mb-1 text-slate-700">Email Address</label>
                 <input 
@@ -123,7 +171,44 @@ export default function Profile() {
                   className="w-full border border-slate-300 rounded-lg p-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" 
                 />
               </div>
+
+              <div>
+                <label className="block text-sm font-semibold mb-1 text-slate-700">Profile Picture</label>
+                <div className="flex items-center gap-3 mt-2">
+                  <button 
+                    type="button"
+                    onClick={() => fileInputRef.current.click()}
+                    className="flex items-center justify-center px-4 py-2 bg-slate-50 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-100 font-medium transition-colors text-sm"
+                  >
+                    <Upload className="w-4 h-4 mr-2 text-slate-500" /> 
+                    {selectedFile ? 'Change Photo' : 'Upload Photo'}
+                  </button>
+
+                  {displayImage && (
+                    <button 
+                      type="button"
+                      onClick={handleRemovePhoto}
+                      className="flex items-center justify-center px-3 py-2 bg-red-50 border border-red-200 text-red-600 rounded-lg hover:bg-red-100 font-medium transition-colors text-sm"
+                      title="Remove Photo"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+
+                  <span className="text-xs text-slate-400 truncate max-w-[150px]">
+                    {selectedFile ? selectedFile.name : (removePic ? 'Image removed' : '')}
+                  </span>
+                  <input 
+                    type="file" 
+                    accept="image/*" 
+                    ref={fileInputRef} 
+                    onChange={handleFileChange} 
+                    className="hidden" 
+                  />
+                </div>
+              </div>
             </div>
+
             <button 
               type="submit" 
               disabled={isLoading}
@@ -134,7 +219,6 @@ export default function Profile() {
           </form>
         </div>
 
-        {/* Change Password Form */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
           <div className="px-6 py-4 border-b border-slate-100 bg-slate-50/50">
             <h2 className="text-lg font-bold text-slate-800 flex items-center">

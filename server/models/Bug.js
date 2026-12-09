@@ -35,27 +35,17 @@ const bugSchema = new mongoose.Schema({
   },
   severity: {
     type: String,
-    enum: [
-      'Critical (System Crash/Data Loss)', 
-      'High (Major Feature Broken)', 
-      'Medium (Workaround Available)', 
-      'Low (Cosmetic/Minor)'
-    ],
-    default: 'Medium (Workaround Available)',
+    // enum কড়াকড়ি তুলে দেওয়া হলো যাতে ফ্রন্টএন্ডের যেকোনো ভ্যালু সাপোর্ট করে
+    default: 'Medium',
   },
   priority: {
     type: String,
-    enum: [
-      'P1 - Resolve Immediately', 
-      'P2 - Resolve Next Patch', 
-      'P3 - Standard Backlog', 
-      'P4 - Low Priority'
-    ],
+    // enum কড়াকড়ি তুলে দেওয়া হলো যাতে P1 - Immediate Fix সহ সব সাপোর্ট করে
     default: 'P3 - Standard Backlog',
   },
   status: {
     type: String,
-    enum: ['Open', 'In Progress', 'Fixed', 'Retest', 'Closed'],
+    enum: ['Open', 'In Progress', 'Fixed', 'Retest', 'Closed', 'Resolved'], // ڈ্যাশবোর্ডের সাথে সিঙ্ক রাখার জন্য Resolved যোগ করা হলো
     default: 'Open',
   }
 }, { timestamps: true });
