@@ -78,7 +78,10 @@ export default function Profile() {
       
       localStorage.setItem('user', JSON.stringify(updatedUser));
       setUser(updatedUser);
+      setSelectedFile(null);
+      setPreviewUrl('');
       setRemovePic(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       toast.success('Profile updated successfully!');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to update profile.');
@@ -113,7 +116,14 @@ export default function Profile() {
     }
   };
 
-  const displayImage = previewUrl ? previewUrl : (!removePic && user.profilePic ? `http://localhost:5001/${user.profilePic}` : null);
+  const apiOrigin = (import.meta.env.VITE_API_URL || '').replace(/\/api\/?$/, '');
+  const displayImage = previewUrl
+    ? previewUrl
+    : !removePic && user.profilePic
+      ? user.profilePic.startsWith('http')
+        ? user.profilePic
+        : `${apiOrigin}/${user.profilePic.replace(/^\/+/, '')}`
+      : null;
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">

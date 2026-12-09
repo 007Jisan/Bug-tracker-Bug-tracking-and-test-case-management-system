@@ -8,7 +8,7 @@ const userSchema = new mongoose.Schema({
   role: {
     type: String,
     // নাম Manager রাখা হলো UI ঠিক রাখার জন্য, কিন্তু রুলস PDF এর Project Manager এর হবে
-    enum: ['Admin', 'Manager', 'Tester', 'Developer'], 
+    enum: ['Admin', 'Manager', 'Tester', 'Developer'],
     default: 'Tester',
   },
   authProvider: { type: String, default: 'local' },
@@ -16,8 +16,9 @@ const userSchema = new mongoose.Schema({
   profilePic: { type: String, default: '' }
 }, { timestamps: true });
 
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) next();
+userSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
+  if (this.password && this.password.startsWith('$2')) return;
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
 });

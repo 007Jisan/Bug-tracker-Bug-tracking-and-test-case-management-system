@@ -1,21 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const multer = require('multer');
-const path = require('path');
 const { getAllUsers, updateUserRole, updateProfile, updatePassword } = require('../controllers/userController');
-// authorize মিডলওয়্যারটি ইমপোর্ট করা হলো
-const { protect, authorize } = require('../middleware/authMiddleware'); 
-
-// Multer Setup (সরাসরি এখানেই কনফিগার করা হলো)
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, 'uploads/'); // ছবিগুলো server/uploads ফোল্ডারে সেভ হবে
-  },
-  filename: function (req, file, cb) {
-    cb(null, Date.now() + path.extname(file.originalname)); // নামের শেষে ইউনিক টাইম বসবে
-  }
-});
-const upload = multer({ storage: storage });
+const { protect, authorize } = require('../middleware/authMiddleware');
+const upload = require('../middleware/uploadMiddleware');
 
 // Profile Routes - All logged in users can edit their profile (Module 12, Row 1)
 router.put('/profile', protect, upload.single('profilePic'), updateProfile);
