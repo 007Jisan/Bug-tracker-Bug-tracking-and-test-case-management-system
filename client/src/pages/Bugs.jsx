@@ -58,6 +58,13 @@ export default function Bugs() {
     fetchInitialData(); 
   }, []);
 
+  useEffect(() => {
+    const query = new URLSearchParams(location.search).get('search');
+    if (query !== null) {
+      setSearchQuery(query);
+    }
+  }, [location.search]);
+
   const fetchInitialData = async () => {
     try {
       setIsLoading(true);

@@ -1,6 +1,18 @@
 import { Outlet, NavLink, useNavigate, useLocation, Link } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
-import { Bell, Bug, LogOut, Menu, X } from 'lucide-react';
+import {
+  Bell,
+  Bug,
+  ClipboardCheck,
+  FolderKanban,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Plus,
+  Search,
+  Users,
+  X,
+} from 'lucide-react';
 import axiosInstance from '../api/axiosInstance';
 import toast from 'react-hot-toast';
 
@@ -11,6 +23,7 @@ const DashboardLayout = () => {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [headerSearch, setHeaderSearch] = useState('');
   const dropdownRef = useRef(null);
   const [notifications, setNotifications] = useState([]);
 
@@ -83,6 +96,16 @@ const DashboardLayout = () => {
     navigate('/login');
   };
 
+  const handleHeaderSearch = (e) => {
+    e.preventDefault();
+    const trimmed = headerSearch.trim();
+    if (trimmed) {
+      navigate(`/bugs?search=${encodeURIComponent(trimmed)}`);
+    } else {
+      navigate('/bugs');
+    }
+  };
+
   const navClass = ({ isActive }) =>
     `flex items-center px-6 py-3 text-sm font-medium transition-all duration-200 border-l-4 ${
       isActive
@@ -137,21 +160,26 @@ const DashboardLayout = () => {
 
         <nav className="flex-1 overflow-y-auto py-6 space-y-1">
           <NavLink to="/dashboard" className={navClass}>
-            Dashboard
+            <LayoutDashboard className="w-4 h-4 mr-3 shrink-0" />
+            <span>Dashboard</span>
           </NavLink>
           <NavLink to="/projects" className={navClass}>
-            Projects
+            <FolderKanban className="w-4 h-4 mr-3 shrink-0" />
+            <span>Projects</span>
           </NavLink>
           <NavLink to="/bugs" className={navClass}>
-            Issues & Bugs
+            <Bug className="w-4 h-4 mr-3 shrink-0" />
+            <span>Issues &amp; Bugs</span>
           </NavLink>
           <NavLink to="/testcases" className={navClass}>
-            Test Cases
+            <ClipboardCheck className="w-4 h-4 mr-3 shrink-0" />
+            <span>Test Cases</span>
           </NavLink>
 
           {user.role === 'Admin' && (
             <NavLink to="/users" className={navClass}>
-              Users & Roles
+              <Users className="w-4 h-4 mr-3 shrink-0" />
+              <span>Users &amp; Roles</span>
             </NavLink>
           )}
         </nav>
@@ -184,7 +212,7 @@ const DashboardLayout = () => {
 
       {/* Main Content Wrapper (min-w-0 prevents flex children from breaking mobile width) */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <header className="h-16 sm:h-20 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 lg:px-8 z-20 shrink-0">
+        <header className="h-16 sm:h-20 bg-white border-b border-slate-200 flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 z-20 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             {/* Hamburger Menu Button (Mobile/Tablet only) */}
             <button
@@ -201,16 +229,42 @@ const DashboardLayout = () => {
             </h2>
           </div>
 
-          <div className="flex items-center space-x-3 sm:space-x-5 shrink-0">
-            <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-100 hidden sm:block">
+          {/* Center/Left Quick Search */}
+          <form
+            onSubmit={handleHeaderSearch}
+            className="hidden md:flex flex-1 max-w-sm mx-2 lg:mx-6 relative"
+          >
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={headerSearch}
+              onChange={(e) => setHeaderSearch(e.target.value)}
+              placeholder="Search issues or projects..."
+              aria-label="Search issues or projects"
+              className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+            />
+          </form>
+
+          <div className="flex items-center space-x-2.5 sm:space-x-4 shrink-0">
+            <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200/80 hidden xl:inline-flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
               Workspace Active
             </span>
+
+            <Link
+              to="/bugs"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Report Bug</span>
+            </Link>
 
             {/* Notification Bell UI */}
             <div className="relative" ref={dropdownRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
                 className="relative p-2 text-slate-400 hover:bg-slate-100 hover:text-indigo-600 rounded-full transition-colors focus:outline-none"
+                aria-label="Notifications"
               >
                 <Bell className="w-5 h-5" />
                 {unreadCount > 0 && (
@@ -276,6 +330,29 @@ const DashboardLayout = () => {
                 </div>
               )}
             </div>
+
+            {/* Clickable User Avatar / Role Badge */}
+            <Link
+              to="/profile"
+              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full border border-slate-200 bg-slate-50/80 hover:bg-slate-100 hover:border-slate-300 transition-colors"
+              title="Open Profile"
+            >
+              <div className="w-7 h-7 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
+                {user.profilePic && user.profilePic.startsWith('http') ? (
+                  <img src={user.profilePic} alt={user.name || 'User'} className="w-full h-full object-cover" />
+                ) : (
+                  user.name ? user.name.charAt(0).toUpperCase() : 'U'
+                )}
+              </div>
+              <div className="hidden sm:flex flex-col leading-none text-left">
+                <span className="text-xs font-semibold text-slate-700 max-w-[96px] truncate">
+                  {user.name || 'User'}
+                </span>
+                <span className="text-[10px] font-medium text-slate-500 mt-0.5">
+                  {user.role || 'Member'}
+                </span>
+              </div>
+            </Link>
           </div>
         </header>
 
