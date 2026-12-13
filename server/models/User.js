@@ -13,7 +13,10 @@ const userSchema = new mongoose.Schema({
   },
   authProvider: { type: String, default: 'local' },
   providerId: { type: String },
-  profilePic: { type: String, default: '' }
+  profilePic: { type: String, default: '' },
+  isVerified: { type: Boolean, default: true },
+  otp: { type: String, default: '' },
+  otpExpires: { type: Date }
 }, { timestamps: true });
 
 userSchema.pre('save', async function () {
